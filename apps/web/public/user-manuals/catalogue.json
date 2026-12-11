@@ -1,0 +1,46 @@
+[
+  {
+    "app": "sentinel",
+    "role": "operator",
+    "language": "en",
+    "roleLabel": "Sentinel operator and administration",
+    "edition": "2026.12 / 10-12-2026",
+    "file": "documents/sentinel-operator-en-12b9875a2fcc.pdf",
+    "downloadName": "KCS-sentinel-operator-Manual-EN.pdf",
+    "sha256": "12b9875a2fcc1132586188452ce6d2dbba56a2cc93ea106d2d905df2cdb909c2",
+    "pages": 10
+  },
+  {
+    "app": "sentinel",
+    "role": "operator",
+    "language": "fr",
+    "roleLabel": "Opérateur et administration Sentinel",
+    "edition": "2026.12 / 10-12-2026",
+    "file": "documents/sentinel-operator-fr-37b837058efd.pdf",
+    "downloadName": "KCS-sentinel-operator-Manual-FR.pdf",
+    "sha256": "37b837058efd3841f303b5dfc4bd956c91873b529cf0168c08af91a4266c1085",
+    "pages": 10
+  },
+  {
+    "app": "sentinel",
+    "role": "entity",
+    "language": "en",
+    "roleLabel": "Personal attendance workspace",
+    "edition": "2026.12 / 10-12-2026",
+    "file": "documents/sentinel-entity-en-e2caddebfcf3.pdf",
+    "downloadName": "KCS-sentinel-entity-Manual-EN.pdf",
+    "sha256": "e2caddebfcf33beca93e50adb7bfd5f6b3f2798a13b643849bf119e8cbe54f78",
+    "pages": 9
+  },
+  {
+    "app": "sentinel",
+    "role": "entity",
+    "language": "fr",
+    "roleLabel": "Espace personnel de présence",
+    "edition": "2026.12 / 10-12-2026",
+    "file": "documents/sentinel-entity-fr-1709f118ccee.pdf",
+    "downloadName": "KCS-sentinel-entity-Manual-FR.pdf",
+    "sha256": "1709f118ccee27b241f3d94db840105a69782f68fdb8bab38a2232c3bbfca979",
+    "pages": 9
+  }
+]
