@@ -1,0 +1,58 @@
+/* Sentinel Attendance only. Printed reports and other KCS apps retain their palettes. */
+@media screen{
+html body button.sr-theme-toggle.sr-theme-toggle{
+  display:inline-grid!important;place-items:center;flex:0 0 36px!important;width:36px!important;
+  min-width:36px!important;height:36px!important;padding:0!important;border:1px solid #907da0!important;
+  border-radius:12px!important;background:#392b46!important;color:#ffdb91!important;cursor:pointer;
+  box-shadow:0 2px 6px #20192a0d;transition:background .15s,box-shadow .15s
+}
+button.sr-theme-toggle:hover,button.sr-theme-toggle:focus-visible{outline:2px solid #ad83c8;outline-offset:2px}
+.sr-login-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+html[data-sentinel-theme=light]{
+  --sr-canvas:#ece8ef;--sr-panel:#f6f3f6;--sr-raised:#ede7f1;--sr-field:#faf8fa;
+  --sr-line:#cdc2d5;--sr-ink:#2d233c;--sr-muted:#62566f;--sr-mint:#644185;--sr-gold:#805017;
+  color-scheme:light;scrollbar-color:#987da9 #e5dde9
+}
+html[data-sentinel-theme=light] :is(body,#root,.sentinel-app-shell,.sentinel-kitchen-surface,.sentinel-workspace,[data-sentinel-personal],.sentinel-login-page,.sentinel-login-form-panel){
+  --sentinel-paper:#f6f3f6;--sentinel-card:#ede7f1;--sentinel-edge:#cdc2d5;
+  background:var(--sr-canvas)!important;color:var(--sr-ink)!important
+}
+html[data-sentinel-theme=light] .sentinel-login-form-panel{
+  background:radial-gradient(ellipse at 90% 8%,#dfd4eb,transparent 60%),linear-gradient(140deg,#e9e4ef,#f0ece8)!important
+}
+html[data-sentinel-theme=light] body button.sr-theme-toggle.sr-theme-toggle{
+  background:#e8dfef!important;color:#523568!important;border-color:#b7a0c9!important
+}
+html[data-sentinel-theme=light] body :is(.sentinel-login-card,.sentinel-side-nav,.sentinel-command-header,.sentinel-page-heading,.sr-masthead,.sr-dashboard-hero,.sr-bottom-nav,.sr-result-card,.sr-empty-state,.sr-empty-register,.sr-view-card,.sr-live-list,.sr-search-box,dialog,[role=dialog]){
+  background:#f6f3f6!important;border-color:var(--sr-line)!important;color:var(--sr-ink)!important;box-shadow:0 10px 32px #49305810!important
+}
+
+html[data-sentinel-theme=light] body :is(.sentinel-login-card,.sentinel-app-shell,.sentinel-kitchen-surface,[data-sentinel-personal],.sr-result-card,[role=dialog]) :is(h1,h2,h3,h4,h5,h6,strong,label,td,th,legend,.sentinel-login-title,.sentinel-login-label,.sr-page-title,.sr-brand-name,.sr-nav-label){color:var(--sr-ink)!important}
+html[data-sentinel-theme=light] body :is(.sentinel-login-card,.sentinel-app-shell,.sentinel-kitchen-surface,[data-sentinel-personal],.sr-result-card,[role=dialog]) :is(p,small,.sentinel-login-help,.sr-nav-heading,[class*="text-slate"],[class*="text-gray"],[class*="text-white"]){color:var(--sr-muted)!important}
+html[data-sentinel-theme=light] body :is(.sentinel-login-card,.sentinel-app-shell,.sentinel-kitchen-surface,[data-sentinel-personal],.sr-result-card,[role=dialog]) :is(.sentinel-login-kicker,[class*="text-cyan"],[class*="text-sky"],[class*="text-violet"],[class*="text-purple"]){color:#69448b!important}
+html[data-sentinel-theme=light] body :is(.sentinel-login-card,.sentinel-app-shell,.sentinel-kitchen-surface,[data-sentinel-personal],.sr-result-card,[role=dialog]) :is([class*="text-red"],[class*="text-rose"]){color:#932545!important}
+html[data-sentinel-theme=light] body :is(.sentinel-login-card,.sentinel-app-shell,.sentinel-kitchen-surface,[data-sentinel-personal],.sr-result-card,[role=dialog]) :is([class*="text-green"],[class*="text-emerald"]){color:#156349!important}
+html[data-sentinel-theme=light] body :is(.sentinel-login-card,.sentinel-app-shell,.sentinel-kitchen-surface,[data-sentinel-personal],.sr-result-card,[role=dialog]) :is([class*="text-amber"],[class*="text-yellow"]){color:#7b490e!important}
+html[data-sentinel-theme=light] body :is(.sentinel-login-card,.sentinel-app-shell,.sentinel-kitchen-surface,[data-sentinel-personal],.sr-result-card,[role=dialog]) :is(article,section,header,nav,table,thead,tbody,tr,td,th,[class*="bg-"],[class*="shadow-"],.sr-personal-tabs,.sr-locale-switch,.sr-segmented-tabs,.sr-campus-emblem,.sr-staff-cards,.sr-person-monogram):not(.sentinel-login-visual,.sr-nav-scrim,.fixed.inset-0,.absolute.inset-0,button,a,svg,canvas,img,video){
+    background-color:var(--sr-panel)!important;background-image:none!important;color:var(--sr-ink)!important;border-color:var(--sr-line)!important;box-shadow:none!important
+  }
+html[data-sentinel-theme=light] body :is(.sentinel-login-card,.sentinel-app-shell,.sentinel-kitchen-surface,[data-sentinel-personal],.sr-result-card,[role=dialog]) :is(input,select,textarea,.sentinel-login-input){color:var(--sr-ink)!important;-webkit-text-fill-color:var(--sr-ink)!important;background:#fbf8fb!important;caret-color:#56336b!important;border:1px solid #b9a9c5!important;box-shadow:none!important}
+html[data-sentinel-theme=light] body :is(.sentinel-login-card,.sentinel-app-shell,.sentinel-kitchen-surface,[data-sentinel-personal],.sr-result-card,[role=dialog]) :is(input,textarea)::placeholder{-webkit-text-fill-color:#786987!important;color:#786987!important}
+html[data-sentinel-theme=light] body :is(.sentinel-login-card,.sentinel-app-shell,.sentinel-kitchen-surface,[data-sentinel-personal],.sr-result-card,[role=dialog]) :is(input,select,textarea):focus{outline:2px solid #9473ac!important;outline-offset:2px}
+html[data-sentinel-theme=light] body :is(.sentinel-login-card,.sentinel-app-shell,.sentinel-kitchen-surface,[data-sentinel-personal],.sr-result-card,[role=dialog]) :is(button,a.sentinel-recovery-link,.sentinel-nav-item,.sentinel-action){color:#4f3565!important;background:#ede6f2!important;border-color:#cbbbd7!important;box-shadow:none!important}
+html[data-sentinel-theme=light] body :is(.sentinel-login-card,.sentinel-app-shell,.sentinel-kitchen-surface,[data-sentinel-personal],.sr-result-card,[role=dialog]) :is(button,a.sentinel-recovery-link,.sentinel-nav-item) :is(span,small,strong,svg){color:inherit!important}
+html[data-sentinel-theme=light] body :is(.sentinel-login-card,.sentinel-app-shell,.sentinel-kitchen-surface,[data-sentinel-personal],.sr-result-card,[role=dialog]) :is(button:hover,.sentinel-nav-item:hover,.sentinel-recovery-link:hover){background:#e3d7ed!important;color:#412756!important}
+html[data-sentinel-theme=light] body :is(.sentinel-login-card,.sentinel-app-shell,.sentinel-kitchen-surface,[data-sentinel-personal],.sr-result-card,[role=dialog]) :is(button[type=submit],button[aria-pressed=true],[aria-current=page],button[aria-selected=true],.sentinel-primary-action,.sentinel-nav-item.active,.sentinel-nav-item.is-active){background:#593a73!important;color:#fffaff!important;border-color:#593a73!important}
+html[data-sentinel-theme=light] body :is(.sentinel-login-card,.sentinel-app-shell,.sentinel-kitchen-surface,[data-sentinel-personal],.sr-result-card,[role=dialog]) :is(button[type=submit],button[aria-pressed=true],[aria-current=page],button[aria-selected=true],.sentinel-primary-action,.sentinel-nav-item.active,.sentinel-nav-item.is-active) :is(span,svg,strong,small){color:inherit!important;background:transparent!important}
+html[data-sentinel-theme=light] body .sentinel-login-page .sentinel-login-visual{
+  isolation:isolate;background:radial-gradient(ellipse at 70% 20%,#f0e7f4,transparent 60%),linear-gradient(145deg,#e1dae8,#d1c1df)!important;
+  color:#30233f!important;border-right:1px solid #cfc1dc
+}
+html[data-sentinel-theme=light] body .sentinel-login-page .sentinel-login-visual :is(div,p,h1,h2,strong,span,small){color:#39274c!important}
+html[data-sentinel-theme=light] body .sentinel-login-page .sentinel-login-visual :is([class*="text-cyan"],[class*="text-sky"],h1 span){color:#674187!important}
+html[data-sentinel-theme=light] body .sentinel-login-page .sentinel-login-visual::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:repeating-radial-gradient(circle at 108% 65%,transparent 0 24px,#67418713 25px 26px,transparent 27px 44px)!important}
+html[data-sentinel-theme=light] body .sentinel-login-page .sentinel-login-visual::after{content:none!important}
+html[data-sentinel-theme=light] ::-webkit-scrollbar-track{background:#e5dde9}
+html[data-sentinel-theme=light] ::-webkit-scrollbar-thumb{background:#987da9;border-radius:12px}
+@media(max-width:500px){.sr-login-tools{gap:4px}.sentinel-login-card .sentinel-login-kicker{letter-spacing:.08em!important}}
+}

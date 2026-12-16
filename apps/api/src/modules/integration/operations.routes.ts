@@ -1,3 +1,4 @@
+import {localAdmin,validLocalSession} from './localAdmin.js';
 import { isStaff, verifyPunch } from "./staff-proof.js";
 import {summarizePresence,schoolDate} from '../attendance/attendance-statistics.js';
 import { loadOfficialAcademicCalendars, listSchoolCalendarDaysInRange } from '../calendar/calendar.repository.js';
@@ -22,7 +23,9 @@ const auth = async (req: any, res: any, next: any) => {
   try {
     const token=String(req.headers.authorization||'').replace(/^Bearer /,'');
     req.sentinelUser=jwt.verify(token,env.jwtSecret) as Session;
-    if(req.sentinelUser.sub!=='configured-superadmin')await verifyEcosystemAccess([req.sentinelUser.sub,req.sentinelUser.personId]);
+    const local=validLocalSession(req.sentinelUser);
+    if(local===false)return res.status(401).json({message:'Invalid token'});
+    if(local===undefined && req.sentinelUser.sub!=='configured-superadmin')await verifyEcosystemAccess([req.sentinelUser.sub,req.sentinelUser.personId]);
     if (req.sentinelUser.role === 'entity') {
       const url = new URL('/api/integration/read/identity-access/'+encodeURIComponent(req.sentinelUser.personId),env.orbitApiUrl);
       url.searchParams.set('organizationId',env.orbitOrganizationId);
@@ -103,6 +106,19 @@ async function recordMovement(input: {
 
 router.post('/auth/login', safe(async (req,res) => {
   const payload=z.object({identifier:z.string().trim().min(2),password:z.string().min(1),twoFactorCode:z.string().max(6).optional()}).parse(req.body);
+  const local=await localAdmin(payload.identifier,payload.password);
+  if(local) {
+    res.set('Cache-Control','no-store');
+    if('error' in local && local.error) {
+      const message=local.error===429
+        ? 'Please try again later. / Veuillez réessayer plus tard.'
+        : 'Incorrect credentials. / Identifiants incorrects.';
+      return res.status(local.error).json({message});
+    }
+    const {session,version}=local;
+    const token=jwt.sign({...session,localVersion:version},env.jwtSecret,{expiresIn:'8h'});
+    return res.json({token,user:session});
+  }
   const response=await fetch(new URL('/api/auth/application/login',env.nexusApiUrl),{method:'POST',headers:{'content-type':'application/json','x-kcs-client':'KCS_SENTINEL'},body:JSON.stringify({...payload,application:"KCS_SENTINEL"}),signal:AbortSignal.timeout(12000)});
   const body=await response.json().catch(()=>null) as any;
   if(!response.ok||!body?.data?.user)return res.status([403,428,429].includes(response.status)?response.status:401).json({message:body?.message||'Institutional authentication failed'});
@@ -235,6 +251,7 @@ async function statistics(personId:string,reportFrom?:string,reportTo?:string){
 export default router;
 
 router.get('/me/personal-portrait',auth,safe(async(req,res)=>{
+ if(validLocalSession(req.sentinelUser))return res.json({image:null});
  const url=new URL('/api/personal-portraits/'+encodeURIComponent(req.sentinelUser.sub),env.nexusApiUrl);url.searchParams.set('kind','nexus')
  const response=await fetch(url,{headers:{'x-api-key':env.orbitApiKey,'x-app-slug':'KCS_SENTINEL'},signal:AbortSignal.timeout(8000)})
  res.setHeader('Cache-Control','private, no-store');if(response.status===204)return res.json({image:null});if(!response.ok)return res.status(503).json({message:'Personal portrait temporarily unavailable'})
