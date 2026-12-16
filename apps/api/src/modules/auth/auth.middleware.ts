@@ -1,3 +1,4 @@
+import { validLocalSession } from "../integration/localAdmin.js";
 import type { NextFunction, Request, Response } from "express";
 import jwt from "jsonwebtoken";
 
@@ -21,6 +22,7 @@ export const authenticate = (req: AuthenticatedRequest, res: Response, next: Nex
 
   try {
     const payload = jwt.verify(header.slice(7), env.jwtSecret) as { sub: string; role: UserRole };
+    if (validLocalSession(payload) === false) throw new Error("Invalid token");
     req.user = { sub: payload.sub, role: payload.role };
     next();
   } catch {
