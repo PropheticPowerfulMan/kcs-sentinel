@@ -6,16 +6,15 @@
     <meta name="theme-color" content="#36253e" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="apple-mobile-web-app-title" content="KCS SENTINEL" />
+    <meta name="apple-mobile-web-app-title" content="KCS Sentinel" />
     <script>
-      window.__KCS_BASE__ = (document.baseURI || window.location.origin).replace(/\/$/, "");
+      window.__KCS_BASE__ = new URL("%BASE_URL%", window.location.origin).href.replace(/\/$/, "");
     </script>
-    <link rel="manifest" href="./manifest.webmanifest?v=kcs-sentinel-v14" />
-    <link rel="icon" type="image/png" sizes="32x32" href="./icons/favicon-32.png?v=4" />
-    <link rel="icon" type="image/png" sizes="16x16" href="./icons/favicon-16.png?v=4" />
-    <link rel="icon" type="image/jpeg" href="./icons/kcs-logo.jpg?v=4" />
-    <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png?v=4" />
-    <title>KCS School | SENTINEL</title>
+    <link rel="manifest" href="%BASE_URL%manifest.webmanifest?v=kcs-attendance-15" />
+    <link rel="icon" type="image/png" sizes="32x32" href="%BASE_URL%icons/favicon-32.png?v=5" />
+    <link rel="icon" type="image/png" sizes="16x16" href="%BASE_URL%icons/favicon-16.png?v=5" />
+    <link rel="apple-touch-icon" sizes="180x180" href="%BASE_URL%icons/apple-touch-icon.png?v=5" />
+    <title>KCS Nexus Sentinel · Présences / Attendance</title>
   </head>
   <body>
     <div id="root"></div>

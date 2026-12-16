@@ -20,14 +20,11 @@ window.addEventListener('beforeinstallprompt', (event) => {
 window.addEventListener('appinstalled', () => { window.__kcsSentinelInstallPrompt = undefined; });
 
 if ("serviceWorker" in navigator && import.meta.env.PROD) {
-  window.addEventListener("load", () => {
-    void navigator.serviceWorker.getRegistrations().then(async () => {
-      // Sentinel owns only /sentinel/. Keep Nexus and sibling PWA
-      // registrations intact and rely on the most-specific browser scope.
-      const registration = await navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`, { scope: import.meta.env.BASE_URL, updateViaCache: "none" });
-      await registration.update();
-    }).catch(() => undefined);
-  });
+  const base = import.meta.env.BASE_URL;
+  if (['/sentinel/', '/kcs-sentinel/'].includes(base) && location.pathname.startsWith(base)) {
+    void navigator.serviceWorker.register(base + 'sw.js', { scope: base, updateViaCache: 'none' })
+      .catch(() => console.warn('Sentinel: offline support unavailable.'));
+  }
 }
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
