@@ -1,3 +1,4 @@
+import StaffPunchDialog, { type StaffPunch } from "./components/StaffPunchDialog";
 import OperationResultDialog from './components/OperationResultDialog';
 import SentinelGlyph from './components/SentinelGlyph'
 import SentinelSectionJump from './components/SentinelSectionJump'
@@ -450,6 +451,7 @@ function App({ language = "fr", onLanguageChange, onLogout,personalPortrait }: A
   const [visitorForm, setVisitorForm] = useState({ lastName: "", middleName: "", firstName: "", purpose: "", hostName: "" });
   const [movementBusy, setMovementBusy] = useState("");
   const [movementNotice, setMovementNotice] = useState("");
+  const [staffPunch,setStaffPunch] = useState<StaffPunch|null>(null);
   const [operationDialog, setOperationDialog] = useState<{ kind: "success" | "error"; title: string; message: string } | null>(null);
   const [managerReportFrom, setManagerReportFrom] = useState(() => { const date = new Date(); date.setDate(1); return toDateKey(date); });
   const [managerReportTo, setManagerReportTo] = useState(() => toDateKey(new Date()));
@@ -704,31 +706,57 @@ function App({ language = "fr", onLanguageChange, onLogout,personalPortrait }: A
     } finally { setOperationsReportBusy(false); }
   };
 
-  const registerMovement = async (personId: string, personType: "ORBIT" | "VISITOR", direction: "ENTRY" | "EXIT", label: string) => {
-    const operationKey = `${personType}:${personId}:${direction}`;
-    setMovementBusy(operationKey);
+  const registerMovement = async (personId:string,personType:"ORBIT"|"VISITOR",direction:"ENTRY"|"EXIT",label:string,proof?:{password:string;twoFactorCode?:string}) => {
+    if (movementBusy) return;
+    setMovementBusy([personType,personId,direction].join(":"));
     setMovementNotice("");
+    const action=direction==="ENTRY"?tr("Entrée","Entry"):tr("Sortie","Exit");
+    const summary=[label,action+" · "+ENTRY_POINT];
+    let reason=tr("Connexion interrompue. Consultez le registre avant de recommencer.","Connection interrupted. Check the ledger before trying again.");
+    const controller = new AbortController();
+    const timeout = window.setTimeout(()=>controller.abort(),26000);
     try {
-      const response = await sentinelFetch(`${API_URL}/movements`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ personId, personType, direction, gate: ENTRY_POINT, source: "MANUAL", deviceContext })
+      const token=sessionStorage.getItem("sentinel-token");
+      // Exactly one POST. Never cache, queue or reuse a proof.
+      const response=await fetch(API_URL+"/movements",{
+        method:"POST",cache:"no-store",redirect:"error",signal:controller.signal,
+        headers:{"Content-Type":"application/json",...(token?{Authorization:"Bearer "+token}:{})},
+        body:JSON.stringify({personId,personType,direction,gate:ENTRY_POINT,source:"MANUAL",deviceContext,...proof})
       });
-      const payload = await response.json() as { occurredAt?: string; message?: string };
-      if (!response.ok) throw new Error(payload.message || "Pointage refusé");
-      const verifiedTime = payload.occurredAt ? formatDateTimeValue(payload.occurredAt) : "heure serveur validée";
-      setOperationDialog({ kind: "success", title: direction === "ENTRY" ? tr("Entrée enregistrée", "Entry recorded") : tr("Sortie enregistrée", "Exit recorded"), message: `${label} · ${verifiedTime} · ${tr("horloge officielle KCS", "official KCS clock")}.` });
-      const range = operationsRange(operationsPeriod);
-      const operationsResponse = await sentinelFetch(`${API_URL}/reports/operations?from=${range.from}&to=${range.to}`);
-      if (operationsResponse.ok) setOperationsReport(await operationsResponse.json() as OperationsReport);
-      if (personType === "VISITOR") {
-        const visitorsResponse = await sentinelFetch(`${API_URL}/visitors`);
-        if (visitorsResponse.ok) setVisitors(((await visitorsResponse.json()) as { visitors: VisitorDirectoryItem[] }).visitors ?? []);
+      const payload=await response.json() as {id?:string;occurredAt?:string;code?:string;late?:boolean;alertCreated?:boolean};
+      if(!response.ok){
+        if(payload.code==="factor" && staffPunch && !staffPunch.factor){
+          setStaffPunch({...staffPunch,factor:true});return;
+        }
+        const messages:Record<string,string>={
+          password:tr("Mot de passe refusé ou compte indisponible. Aucun pointage enregistré.","Password declined or account unavailable. Nothing was recorded."),
+          factor:tr("Code de vérification refusé. Aucun pointage enregistré.","Verification code declined. Nothing was recorded."),
+          limited:tr("Trop de tentatives. Patientez avant de réessayer.","Too many attempts. Please wait before retrying."),
+          duplicate:tr("Mouvement déjà enregistré dans les 30 dernières secondes. Aucun doublon ajouté.","Already recorded within 30 seconds. No duplicate added."),
+          unlinked:tr("Fiche introuvable ou ambiguë. Contactez l’administration.","Record missing or ambiguous. Contact administration."),
+          unavailable:tr("Vérification Nexus indisponible. Aucun pointage enregistré.","Nexus verification unavailable. Nothing was recorded.")
+        };
+        reason=messages[payload.code||""]||(response.status===401?tr("Session du poste expirée.","Kiosk session expired."):reason);
+        throw new Error();
       }
-    } catch (error) {
-      setOperationDialog({ kind: "error", title: tr("Opération non enregistrée", "Operation not recorded"), message: error instanceof Error ? error.message : tr("Le pointage n'a pas pu être enregistré.", "The movement could not be recorded.") });
+      if(!payload.id||!payload.occurredAt)throw new Error();
+      summary.push(formatDateTimeValue(payload.occurredAt)+" · Kinshasa");
+      if(direction==="ENTRY" && proof)summary.push(payload.late?tr("Arrivée tardive","Late arrival"):tr("À l’heure","On time"));
+      if(payload.alertCreated)summary.push(tr("Alerte créée","Alert created"));
+      summary.push(tr("Référence","Reference")+" · "+payload.id);
+      setStaffPunch(null);
+      setOperationDialog({kind:"success",title:direction==="ENTRY"?tr("Entrée enregistrée","Entry recorded"):tr("Sortie enregistrée","Exit recorded"),message:summary.join("\n")});
+      // A failed refresh must not turn a confirmed movement into a failure.
+      const range=operationsRange(operationsPeriod);
+      void sentinelFetch(API_URL+"/reports/operations?from="+range.from+"&to="+range.to)
+        .then(async r=>{if(r.ok)setOperationsReport(await r.json() as OperationsReport)}).catch(()=>undefined);
+      if(personType==="VISITOR")void sentinelFetch(API_URL+"/visitors")
+        .then(async r=>{if(r.ok)setVisitors(((await r.json()) as {visitors:VisitorDirectoryItem[]}).visitors??[])}).catch(()=>undefined);
+    } catch {
+      setStaffPunch(null);
+      setOperationDialog({kind:"error",title:tr("Pointage non confirmé","Attendance not confirmed"),message:[...summary,reason].join("\n")});
     } finally {
-      setMovementBusy("");
+      window.clearTimeout(timeout);setMovementBusy("");
     }
   };
 
@@ -1834,6 +1862,8 @@ function App({ language = "fr", onLanguageChange, onLogout,personalPortrait }: A
 
   return (
     <div data-nav-collapsed={compactNavigation} data-active-page={activeView} data-kiosk={kioskMode||undefined} className="sentinel-app-shell sentinel-kitchen-surface min-h-screen text-ink">
+      {staffPunch && <StaffPunchDialog person={staffPunch} language={language} busy={Boolean(movementBusy)}
+        cancel={()=>setStaffPunch(null)} confirm={(password,twoFactorCode)=>void registerMovement(staffPunch.id,"ORBIT",staffPunch.direction,staffPunch.name,{password,twoFactorCode})}/>}
       <OperationResultDialog result={operationDialog} onClose={()=>setOperationDialog(null)} language={language}/>
       <div className={`${kioskMode ? "min-h-screen p-3" : "min-h-screen w-full pb-5 md:pb-8"}`}>
         <header className="sentinel-command-header sr-masthead sticky top-0 z-30 w-full">
@@ -1922,7 +1952,7 @@ function App({ language = "fr", onLanguageChange, onLogout,personalPortrait }: A
                               <button type="button" disabled={Boolean(reportBusyPersonId) || managerReportFrom > managerReportTo} onClick={() => void exportOrbitAttendancePdf(person)} className="rounded-xl border border-teal-300/30 bg-teal-300/10 px-3 py-2 text-xs font-semibold text-teal-100 disabled:opacity-50">{reportBusyPersonId === person.id ? "Génération…" : "Rapport PDF"}</button>
                               {(["ENTRY", "EXIT"] as const).map((direction) => {
                                 const key = `ORBIT:${person.id}:${direction}`;
-                                return <button key={direction} type="button" disabled={Boolean(movementBusy)} onClick={() => void registerMovement(person.id, "ORBIT", direction, person.fullName)} className={`rounded-xl px-3 py-2 text-xs font-semibold disabled:opacity-50 ${direction === "ENTRY" ? "bg-cyan text-slate-950" : "border border-white/10 bg-white/5 text-white"}`}>{movementBusy === key ? "Traitement…" : direction === "ENTRY" ? "Entrée" : "Sortie"}</button>;
+                                return <button key={direction} type="button" disabled={Boolean(movementBusy)} onClick={() => person.kind==="TEACHER" || person.kind==="STAFF" ? setStaffPunch({id:person.id,name:person.fullName,label:person.jobTitle||person.displayId,direction}) : void registerMovement(person.id, "ORBIT", direction, person.fullName)} className={`rounded-xl px-3 py-2 text-xs font-semibold disabled:opacity-50 ${direction === "ENTRY" ? "bg-cyan text-slate-950" : "border border-white/10 bg-white/5 text-white"}`}>{movementBusy === key ? "Traitement…" : direction === "ENTRY" ? "Entrée" : "Sortie"}</button>;
                               })}
                             </div>
                           </div>

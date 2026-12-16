@@ -1,3 +1,4 @@
+import { isStaff, verifyPunch } from "./staff-proof.js";
 import {summarizePresence,schoolDate} from '../attendance/attendance-statistics.js';
 import { loadOfficialAcademicCalendars, listSchoolCalendarDaysInRange } from '../calendar/calendar.repository.js';
 import { countOfficialSchoolDays, isOfficialSchoolDay } from '../calendar/academic-calendar.js';
@@ -55,6 +56,16 @@ async function recordMovement(input: {
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
+    // Serialize concurrent attempts at two gates. Do not change the ledger
+    // when the same action is submitted twice in a short interval.
+    await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [input.personType + ':' + input.personId]);
+    const last = await client.query(
+      "SELECT direction FROM sentinel_movements WHERE person_id=$1 AND person_type=$2 AND occurred_at >= clock_timestamp() - interval '30 seconds' ORDER BY occurred_at DESC LIMIT 1",
+      [input.personId,input.personType]);
+    if (last.rows[0]?.direction === input.direction) {
+      await client.query("ROLLBACK");
+      return null;
+    }
     const id = crypto.randomUUID();
     const recorded = await client.query<{ occurred_at: Date }>(
       `INSERT INTO sentinel_movements(
@@ -132,13 +143,50 @@ router.post('/biometrics/orbit/identify',auth,manager,safe(async(req:any,res)=>{
   if(!match)return res.status(404).json({message:'Fingerprint not recognized'});
   const person=(await loadOrbitDirectory()).find(item=>item.id===match.identity_id);
   if(!person)return res.status(409).json({message:'Fingerprint is no longer linked to an active Orbit identity'});
+  if (isStaff(person)) return res.status(428).json({code:'password',message:'Confirm staff attendance by name and password.'});
   const recorded=await recordMovement({personId:person.id,personType:'ORBIT',direction:input.direction,gate:input.gate,source:'BIOMETRIC',recordedBy:req.sentinelUser.sub,timezone:'Africa/Kinshasa'});
+  if (!recorded) return res.status(409).json({code:"duplicate"});
   res.json({matched:true,movementId:recorded.id,person:{id:person.id,fullName:person.fullName,kind:person.kind,displayId:person.displayId},direction:input.direction,gate:input.gate,...recorded});
 }));
 router.get('/visitors',auth,manager,safe(async(req,res)=>{const q=String(req.query.q||'').trim();const values:any[]=[];let where='';if(q){values.push(`%${q}%`);where='WHERE v.full_name ILIKE $1 OR v.organization ILIKE $1 OR v.host_name ILIKE $1 OR v.purpose ILIKE $1';}const result=await pool.query(`SELECT v.id,v.full_name,v.last_name,v.middle_name,v.first_name,v.phone,v.organization,v.purpose,v.host_name,v.id_document,v.created_at,COUNT(m.id)::int AS movement_count,COUNT(m.id) FILTER (WHERE m.direction='ENTRY')::int AS visit_count,MAX(m.occurred_at) AS last_visit_at FROM sentinel_visitors v LEFT JOIN sentinel_movements m ON m.person_id=v.id AND m.person_type='VISITOR' ${where} GROUP BY v.id ORDER BY COALESCE(MAX(m.occurred_at),v.created_at) DESC LIMIT 250`,values);res.json({visitors:result.rows});}));
 router.get('/visitors/:id/history',auth,manager,safe(async(req,res)=>{const visitor=await pool.query('SELECT * FROM sentinel_visitors WHERE id=$1',[req.params.id]);if(!visitor.rows[0])return res.status(404).json({message:'Visitor not found'});const movements=await pool.query("SELECT id,direction,gate,source,occurred_at,observed_timezone FROM sentinel_movements WHERE person_id=$1 AND person_type='VISITOR' ORDER BY occurred_at DESC LIMIT 1000",[req.params.id]);res.json({visitor:visitor.rows[0],movements:movements.rows,totalVisits:movements.rows.filter(row=>row.direction==='ENTRY').length});}));
 router.post('/visitors',auth,manager,safe(async(req:any,res)=>{const p=z.object({lastName:z.string().trim().min(2),middleName:z.string().trim().optional(),firstName:z.string().trim().min(2),phone:z.string().trim().optional(),organization:z.string().trim().optional(),purpose:z.string().trim().min(2),hostName:z.string().trim().min(2),idDocument:z.string().trim().optional(),gate:z.string().trim().default('Main Gate'),deviceContext:deviceContextSchema}).parse(req.body);const id=crypto.randomUUID();const movementId=crypto.randomUUID();const fullName=[p.lastName,p.middleName,p.firstName].filter(Boolean).join(' ');const client=await pool.connect();try{await client.query('BEGIN');await client.query('INSERT INTO sentinel_visitors(id,full_name,last_name,middle_name,first_name,phone,organization,purpose,host_name,id_document) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)',[id,fullName,p.lastName,p.middleName||null,p.firstName,p.phone||null,p.organization||null,p.purpose,p.hostName,p.idDocument||null]);const movement=await client.query<{occurred_at:string}>("INSERT INTO sentinel_movements(id,person_id,person_type,direction,gate,source,recorded_by,observed_timezone,observed_latitude,observed_longitude) VALUES($1,$2,'VISITOR','ENTRY',$3,'MANUAL',$4,$5,$6,$7) RETURNING occurred_at::text",[movementId,id,p.gate,req.sentinelUser.sub,p.deviceContext.timezone,p.deviceContext.latitude??null,p.deviceContext.longitude??null]);await client.query('COMMIT');res.status(201).json({id,fullName,...p,movementId,enteredAt:movement.rows[0]?.occurred_at});}catch(error){await client.query('ROLLBACK');throw error;}finally{client.release();}}));
-router.post('/movements',auth,manager,safe(async(req:any,res)=>{const p=z.object({personId:z.string().min(1),personType:z.enum(['ORBIT','VISITOR']),direction:z.enum(['ENTRY','EXIT']),gate:z.string().default('Main Gate'),source:z.enum(['BIOMETRIC','QR','MANUAL']).default('MANUAL'),deviceContext:deviceContextSchema}).parse(req.body);const result=await recordMovement({personId:p.personId,personType:p.personType,direction:p.direction,gate:p.gate,source:p.source,recordedBy:req.sentinelUser.sub,timezone:p.deviceContext.timezone,latitude:p.deviceContext.latitude,longitude:p.deviceContext.longitude});res.status(201).json({...p,...result});}));
+router.post('/movements', auth, manager, safe(async (req: any,res) => {
+  res.set('Cache-Control','no-store');
+  const p=z.object({
+    personId:z.string().min(1), personType:z.enum(['ORBIT','VISITOR']),
+    direction:z.enum(['ENTRY','EXIT']), gate:z.string().max(150).default('Main Gate'),
+    source:z.enum(['QR','MANUAL']).default('MANUAL'), deviceContext:deviceContextSchema
+  }).parse(req.body);
+  // The credential never enters the movement object, response or database.
+  const password = req.body.password;
+  const code = req.body.twoFactorCode;
+  delete req.body.password;
+  delete req.body.twoFactorCode;
+  if (p.personType === 'ORBIT') {
+    const people = await loadOrbitDirectory(true);
+    const person = people.find(item => item.id === p.personId);
+    if (!person) return res.status(409).json({code:'unlinked'});
+    if (isStaff(person)) {
+      await verifyEcosystemAccess([person.id, person.email, person.displayId, person.accessCode]);
+      const verdict = await verifyPunch({person, people, password, code, nexus:env.nexusApiUrl});
+      if (verdict !== 'verified') {
+        const status = verdict==='factor'?428 : verdict==='limited'?429 : verdict==='unavailable'?503 : 403;
+        return res.status(status).json({code:verdict});
+      }
+    }
+  } else {
+    const visitor = await pool.query('SELECT id FROM sentinel_visitors WHERE id=$1', [p.personId]);
+    if (!visitor.rowCount) return res.status(409).json({code:'unlinked'});
+  }
+  const result = await recordMovement({
+    personId:p.personId,personType:p.personType,direction:p.direction,gate:p.gate,source:p.source,
+    recordedBy:req.sentinelUser.sub, timezone:p.deviceContext.timezone,
+    latitude:p.deviceContext.latitude,longitude:p.deviceContext.longitude
+  });
+  if (!result) return res.status(409).json({code:"duplicate"});
+  res.status(201).json({...p,...result});
+}));
 router.get('/movements/live',auth,manager,safe(async(_req,res)=>{const r=await pool.query('SELECT * FROM sentinel_movements ORDER BY occurred_at DESC LIMIT 200');res.json(r.rows);}));
 router.post('/justifications',auth,safe(async(req:any,res)=>{const p=z.object({incidentType:z.enum(['ABSENCE','LATE']),incidentDate:z.string().regex(/^\d{4}-\d{2}-\d{2}$/),reason:z.string().trim().min(10).max(2000),evidenceUrl:z.string().url().optional()}).parse(req.body);const id=crypto.randomUUID();await pool.query('INSERT INTO sentinel_justifications(id,person_id,incident_type,incident_date,reason,evidence_url) VALUES($1,$2,$3,$4,$5,$6)',[id,req.sentinelUser.personId,p.incidentType,p.incidentDate,p.reason,p.evidenceUrl||null]);res.status(201).json({id,personId:req.sentinelUser.personId,...p,status:'PENDING'});}));
 router.get('/justifications',auth,safe(async(req:any,res)=>{const canManage=['admin','super_admin','school_admin','security_operator'].includes(String(req.sentinelUser.role).toLowerCase());const target=canManage&&req.query.personId?String(req.query.personId):req.sentinelUser.personId;const r=await pool.query('SELECT * FROM sentinel_justifications WHERE person_id=$1 ORDER BY incident_date DESC,created_at DESC LIMIT 250',[target]);res.json({justifications:r.rows});}));
